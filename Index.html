@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ส้มตำ ตะมิย่า 🌶️ 3D Environment</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800&family=Kanit:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a0a00;
+    font-family: 'Sarabun', sans-serif;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  #canvas-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+  }
+
+  /* HUD Overlay */
+  #hud {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Title */
+  #title-bar {
+    position: fixed;
+    top: 16px; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(135deg, #8B0000cc, #FF4500cc);
+    border: 2px solid #FFD700;
+    border-radius: 12px;
+    padding: 8px 24px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    box-shadow: 0 0 30px #FF450066, inset 0 1px 0 #FFD70044;
+  }
+  #title-bar h1 {
+    font-family: 'Kanit', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: #FFD700;
+    text-shadow: 0 0 20px #FF4500, 2px 2px 0 #8B0000;
+    letter-spacing: 2px;
+  }
+  #title-bar p {
+    font-size: 0.7rem;
+    color: #FFB347;
+    letter-spacing: 1px;
+  }
+
+  /* Controls Panel */
+  #controls-panel {
+    position: fixed;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    background: #1a0a00cc;
+    border: 1px solid #FF450066;
+    border-radius: 12px;
+    padding: 10px 20px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    backdrop-filter: blur(10px);
+    z-index: 20;
+    pointer-events: none;
+  }
+  .ctrl-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .key-group {
+    display: grid;
+    grid-template-areas: ". u ." "l d r";
+    gap: 3px;
+  }
+  .key {
+    width: 26px; height: 26px;
+    background: #2a1500;
+    border: 1px solid #FF4500;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: #FFD700;
+    font-weight: 700;
+  }
+  .key.up { grid-area: u; }
+  .key.left { grid-area: l; }
+  .key.down { grid-area: d; }
+  .key.right { grid-area: r; }
+  .ctrl-label {
+    font-size: 0.6rem;
+    color: #FF8C00;
+  }
+  .ctrl-divider {
+    width: 1px; height: 40px;
+    background: #FF450044;
+  }
+  .mouse-icon {
+    font-size: 1.4rem;
+  }
+
+  /* Upload Panel */
+  #upload-panel {
+    position: fixed;
+    right: 16px; top: 50%;
+    transform: translateY(-50%);
+    width: 220px;
+    background: linear-gradient(160deg, #1a0a00ee, #2d0d00ee);
+    border: 2px solid #FF4500;
+    border-radius: 16px;
+    padding: 16px;
+    z-index: 20;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 40px #FF450033, inset 0 1px 0 #FF450022;
+    pointer-events: all;
+  }
+  #upload-panel h2 {
+    font-family: 'Kanit', sans-serif;
+    font-size: 0.95rem;
+    color: #FFD700;
+    text-align: center;
+    margin-bottom: 12px;
+    text-shadow: 0 0 10px #FF4500;
+  }
+
+  .upload-zone {
+    border: 2px dashed #FF4500;
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: #2a0a0022;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: #FFD700;
+    background: #FF450011;
+    box-shadow: 0 0 20px #FF450033;
+  }
+  .upload-zone .upload-icon {
+    font-size: 2rem;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .upload-zone p {
+    font-size: 0.7rem;
+    color: #FF8C00;
+    line-height: 1.4;
+  }
+  .upload-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .panel-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #FF4500, transparent);
+    margin: 12px 0;
+  }
+
+  .slot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .slot-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #2a100022;
+    border: 1px solid #FF450044;
+    border-radius: 8px;
+    padding: 6px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .slot-item:hover {
+    border-color: #FFD700;
+    background: #FF450011;
+  }
+  .slot-thumb {
+    width: 36px; height: 36px;
+    border-radius: 6px;
+    background: #3a1500;
+    border: 1px solid #FF450066;
+    object-fit: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .slot-thumb img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    border-radius: 5px;
+  }
+  .slot-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .slot-name {
+    font-size: 0.65rem;
+    color: #FFD700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot-loc {
+    font-size: 0.6rem;
+    color: #FF8C00;
+  }
+  .slot-btn {
+    font-size: 0.6rem;
+    padding: 3px 8px;
+    background: #FF4500;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  .slot-btn:hover { background: #FF6500; }
+
+  /* Crosshair */
+  #crosshair {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 15;
+  }
+  #crosshair::before, #crosshair::after {
+    content: '';
+    position: absolute;
+    background: #FFD70088;
+  }
+  #crosshair::before {
+    width: 16px; height: 2px;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  #crosshair::after {
+    width: 2px; height: 16px;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    top: 80px; left: 50%;
+    transform: translateX(-50%);
+    background: #FF4500dd;
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Pointer lock overlay */
+  #lock-overlay {
+    position: fixed;
+    inset: 0;
+    background: #000000aa;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+  }
+  #lock-overlay .lock-box {
+    background: linear-gradient(135deg, #1a0a00, #2d0d00);
+    border: 2px solid #FFD700;
+    border-radius: 20px;
+    padding: 40px 50px;
+    text-align: center;
+    box-shadow: 0 0 60px #FF450066;
+  }
+  #lock-overlay .lock-emoji {
+    font-size: 4rem;
+    display: block;
+    margin-bottom: 16px;
+    animation: float 2s ease-in-out infinite;
+  }
+  #lock-overlay h2 {
+    font-family: 'Kanit', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    color: #FFD700;
+    text-shadow: 0 0 20px #FF4500;
+    margin-bottom: 8px;
+  }
+  #lock-overlay p {
+    color: #FFB347;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+  }
+  #lock-overlay .start-btn {
+    background: linear-gradient(135deg, #FF4500, #8B0000);
+    color: #FFD700;
+    border: 2px solid #FFD700;
+    padding: 12px 32px;
+    border-radius: 30px;
+    font-family: 'Kanit', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 1px;
+  }
+  #lock-overlay .start-btn:hover {
+    background: linear-gradient(135deg, #FF6500, #AA0000);
+    box-shadow: 0 0 30px #FF4500;
+    transform: scale(1.05);
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  /* Mini map */
+  #minimap {
+    position: fixed;
+    bottom: 80px; right: 16px;
+    width: 100px; height: 100px;
+    background: #1a0a00cc;
+    border: 1px solid #FF4500;
+    border-radius: 8px;
+    z-index: 20;
+    overflow: hidden;
+  }
+  #minimap canvas {
+    width: 100%; height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="crosshair"></div>
+<div id="hud"></div>
+
+<!-- Lock Overlay -->
+<div id="lock-overlay">
+  <div class="lock-box">
+    <span class="lock-emoji">🌶️</span>
+    <h2>ส้มตำ ตะมิย่า</h2>
+    <p>ยินดีต้อนรับสู่ร้านส้มตำตะมิย่า<br>คลิกเพื่อเริ่มสำรวจร้าน!</p>
+    <button class="start-btn" onclick="startExperience()">🥗 เข้าร้านเลย!</button>
+  </div>
+</div>
+
+<!-- Title -->
+<div id="title-bar">
+  <h1>🌶️ ส้มตำ ตะมิย่า 🏍️</h1>
+  <p>3D Interactive Restaurant · ลากเมาส์หมุน · WASD เดิน</p>
+</div>
+
+<!-- Upload Panel -->
+<div id="upload-panel">
+  <h2>📸 ติดรูปบนผนัง</h2>
+  <div class="upload-zone" id="upload-zone">
+    <span class="upload-icon">🖼️</span>
+    <p>คลิกหรือลากรูปมาวาง</p>
+    <input type="file" accept="image/*" id="file-input">
+  </div>
+  <div class="panel-divider"></div>
+  <div class="slot-list" id="slot-list">
+    <div class="slot-item" onclick="selectSlot(0)">
+      <div class="slot-thumb" id="thumb-0">🌶️</div>
+      <div class="slot-info">
+        <div class="slot-name">ผนังหน้า 1</div>
+        <div class="slot-loc">ผนังด้านหน้า</div>
+      </div>
+      <button class="slot-btn">เลือก</button>
+    </div>
+    <div class="slot-item" onclick="selectSlot(1)">
+      <div class="slot-thumb" id="thumb-1">🥗</div>
+      <div class="slot-info">
+        <div class="slot-name">ผนังหน้า 2</div>
+        <div class="slot-loc">ผนังด้านหน้า</div>
+      </div>
+      <button class="slot-btn">เลือก</button>
+    </div>
+    <div class="slot-item" onclick="selectSlot(2)">
+      <div class="slot-thumb" id="thumb-2">🏍️</div>
+      <div class="slot-info">
+        <div class="slot-name">ผนังข้าง</div>
+        <div class="slot-loc">ผนังซ้าย</div>
+      </div>
+      <button class="slot-btn">เลือก</button>
+    </div>
+    <div class="slot-item" onclick="selectSlot(3)">
+      <div class="slot-thumb" id="thumb-3">🍜</div>
+      <div class="slot-info">
+        <div class="slot-name">ผนังหลัง</div>
+        <div class="slot-loc">ผนังด้านหลัง</div>
+      </div>
+      <button class="slot-btn">เลือก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Controls -->
+<div id="controls-panel">
+  <div class="ctrl-item">
+    <div class="key-group">
+      <div class="key up">W</div>
+      <div class="key left">A</div>
+      <div class="key down">S</div>
+      <div class="key right">D</div>
+    </div>
+    <span class="ctrl-label">เดิน</span>
+  </div>
+  <div class="ctrl-divider"></div>
+  <div class="ctrl-item">
+    <span class="mouse-icon">🖱️</span>
+    <span class="ctrl-label">หมุนกล้อง</span>
+  </div>
+  <div class="ctrl-divider"></div>
+  <div class="ctrl-item">
+    <div class="key" style="width:auto;padding:0 6px;">ESC</div>
+    <span class="ctrl-label">หยุด</span>
+  </div>
+</div>
+
+<!-- Mini Map -->
+<div id="minimap">
+  <canvas id="minimap-canvas" width="100" height="100"></canvas>
+</div>
+
+<!-- Toast -->
+<div id="toast">✅ อัพโหลดสำเร็จ!</div>
+
+<script>
+// ============================================================
+// CANVAS TEXTURE UTILITIES
+// ============================================================
+function makeCanvasTexture(drawFn, w=512, h=512) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  drawFn(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// Wood floor texture
+function makeFloorTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    // Base warm wood
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#5C3317');
+    bg.addColorStop(0.5, '#6B3D1E');
+    bg.addColorStop(1, '#4A2810');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    // Planks
+    for (let y = 0; y < h; y += 64) {
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.fillRect(0, y, w, 2);
+      // Wood grain lines
+      for (let i = 0; i < 8; i++) {
+        const gx = Math.random() * w;
+        ctx.beginPath();
+        ctx.moveTo(gx, y+4);
+        ctx.bezierCurveTo(gx+20, y+20, gx-10, y+40, gx+5, y+60);
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    // Vertical plank lines
+    for (let x = 0; x < w; x += 128) {
+      ctx.fillStyle = 'rgba(0,0,0,0.1)';
+      ctx.fillRect(x, 0, 1, h);
+    }
+    // Varnish sheen
+    const sheen = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w*0.7);
+    sheen.addColorStop(0, 'rgba(255,200,100,0.06)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, w, h);
+  }, 512, 512);
+}
+
+// Wall texture - Thai eatery plaster
+function makeWallTex(color='#F5E6C8') {
+  return makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, h);
+    // Plaster noise
+    for (let i = 0; i < 2000; i++) {
+      const x = Math.random()*w, y = Math.random()*h;
+      const s = Math.random()*3+1;
+      ctx.fillStyle = `rgba(${Math.random()>0.5?0:255},${Math.random()>0.5?0:255},0,0.015)`;
+      ctx.fillRect(x, y, s, s);
+    }
+    // Subtle tile lines
+    ctx.strokeStyle = 'rgba(160,120,80,0.2)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < h; y += 128) {
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+    }
+    for (let x = 0; x < w; x += 128) {
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
+    }
+  }, 512, 512);
+}
+
+// Ceiling texture
+function makeCeilingTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#E8DCC8';
+    ctx.fillRect(0, 0, w, h);
+    // Wood beams
+    for (let x = 60; x < w; x += 160) {
+      const g = ctx.createLinearGradient(x, 0, x+50, 0);
+      g.addColorStop(0,'#7B4A1E');
+      g.addColorStop(0.3,'#8B5A2B');
+      g.addColorStop(1,'#5C3317');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 50, h);
+      // Grain
+      for (let y = 0; y < h; y += 20) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
+        ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(x+2,y); ctx.lineTo(x+48,y+10); ctx.stroke();
+      }
+    }
+  }, 512, 512);
+}
+
+// Sign texture - restaurant name
+function makeSignTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    // Red/gold background
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#8B0000');
+    bg.addColorStop(0.5, '#CC0000');
+    bg.addColorStop(1, '#8B0000');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    // Gold border
+    ctx.strokeStyle = '#FFD700';
+    ctx.lineWidth = 12;
+    roundRect(ctx, 10, 10, w-20, h-20, 20);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFA500';
+    ctx.lineWidth = 4;
+    roundRect(ctx, 20, 20, w-40, h-40, 14);
+    ctx.stroke();
+    // Stars
+    ['⭐','⭐','⭐'].forEach((s,i) => {
+      ctx.font = '32px serif'; ctx.textAlign='center';
+      ctx.fillText(s, (i+1)*w/4, 70);
+    });
+    // Main text
+    ctx.fillStyle = '#FFD700';
+    ctx.font = 'bold 72px Kanit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#FF4500'; ctx.shadowBlur = 15;
+    ctx.fillText('ส้มตำ', w/2, 160);
+    ctx.font = 'bold 56px Kanit, sans-serif';
+    ctx.fillStyle = '#FFF8DC';
+    ctx.shadowColor = '#FF4500'; ctx.shadowBlur = 10;
+    ctx.fillText('ตะมิย่า', w/2, 230);
+    ctx.shadowBlur = 0;
+    // Slogan
+    ctx.font = '28px Sarabun, sans-serif';
+    ctx.fillStyle = '#FFB347';
+    ctx.fillText('อร่อยจนต้องกลับมาอีก!', w/2, 290);
+    // Chili icons
+    ctx.font = '40px serif';
+    ctx.fillText('🌶️🥗🌶️', w/2, 350);
+    // Bottom
+    ctx.font = 'bold 24px Sarabun, sans-serif';
+    ctx.fillStyle = '#FFD700';
+    ctx.fillText('เปิดทุกวัน 9:00 - 22:00 น.', w/2, 410);
+    // Tamiya logo hint
+    ctx.font = '20px Sarabun, sans-serif';
+    ctx.fillStyle = '#FF8C00';
+    ctx.fillText('🏍️ ส่งถึงบ้าน - จัดส่งไวทุกพื้นที่', w/2, 450);
+    // Bottom border stars
+    ctx.font = '24px serif'; ctx.fillStyle='#FFD700';
+    ctx.fillText('★ ★ ★ ★ ★', w/2, 490);
+  }, 512, 512);
+}
+
+// Menu board texture
+function makeMenuTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    // Chalkboard
+    ctx.fillStyle = '#1a2a1a';
+    ctx.fillRect(0, 0, w, h);
+    // Chalk texture
+    for (let i=0; i<1000; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.02})`;
+      ctx.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+    }
+    // Title
+    ctx.fillStyle = '#FFD700';
+    ctx.font = 'bold 38px Kanit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('📋 เมนูร้าน', w/2, 55);
+    // Divider
+    ctx.strokeStyle = '#FFD70066';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(30, 70); ctx.lineTo(w-30, 70); ctx.stroke();
+    // Menu items
+    const items = [
+      {n:'ส้มตำไทย', p:'35', e:'🥗'},
+      {n:'ส้มตำปู', p:'45', e:'🦀'},
+      {n:'ส้มตำลาว', p:'40', e:'🌿'},
+      {n:'ไก่ย่าง', p:'60', e:'🍗'},
+      {n:'ข้าวเหนียว', p:'10', e:'🍚'},
+      {n:'ลาบหมู', p:'50', e:'🥩'},
+      {n:'ต้มแซบ', p:'55', e:'🍲'},
+      {n:'น้ำตาลเย็น', p:'20', e:'🥤'},
+    ];
+    ctx.font = '22px Sarabun, sans-serif';
+    items.forEach((item, i) => {
+      const y = 105 + i * 50;
+      ctx.fillStyle = i%2===0 ? '#e8ffe8' : '#fffbe8';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${item.e} ${item.n}`, 30, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#FF6347';
+      ctx.font = 'bold 22px Kanit, sans-serif';
+      ctx.fillText(`฿${item.p}`, w-30, y);
+      ctx.font = '22px Sarabun, sans-serif';
+      // Line separator
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(30,y+10); ctx.lineTo(w-30,y+10); ctx.stroke();
+    });
+  }, 512, 512);
+}
+
+// Table surface texture
+function makeTableTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
+    g.addColorStop(0,'#8B5E3C');
+    g.addColorStop(1,'#5C3317');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Grain
+    for (let i=0; i<15; i++) {
+      ctx.beginPath();
+      ctx.moveTo(Math.random()*w, 0);
+      ctx.bezierCurveTo(Math.random()*w, h/3, Math.random()*w, h*2/3, Math.random()*w, h);
+      ctx.strokeStyle = `rgba(0,0,0,${Math.random()*0.1+0.05})`;
+      ctx.lineWidth = Math.random()*2+0.5;
+      ctx.stroke();
+    }
+  }, 256, 256);
+}
+
+// Tamiya logo / brand texture
+function makeTamiyaTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    // White background
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    // Red stripe (Tamiya style)
+    ctx.fillStyle = '#CC0000';
+    ctx.fillRect(0, 0, w, h*0.45);
+    // Star logo area
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(w/2, h*0.45, 60, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#CC0000';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    // T
+    ctx.fillStyle = '#CC0000';
+    ctx.font = 'bold 80px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('T', w/2, h*0.45+28);
+    // TAMIYA text
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 48px Arial';
+    ctx.fillText('TAMIYA', w/2, h*0.7);
+    // Thai subtitle
+    ctx.fillStyle = '#CC0000';
+    ctx.font = 'bold 28px Kanit, sans-serif';
+    ctx.fillText('ส้มตำตะมิย่า', w/2, h*0.85);
+    // Stars
+    ctx.font = '20px serif';
+    ctx.fillStyle = '#FFD700';
+    ctx.fillText('★★★★★', w/2, h*0.96);
+  }, 512, 256);
+}
+
+// Picture frame placeholder
+function makeFramePlaceholder(label, emoji) {
+  return makeCanvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#2a1a00';
+    ctx.fillRect(0, 0, w, h);
+    // Dashed border
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = '#FF4500';
+    ctx.lineWidth = 3;
+    roundRect(ctx, 16, 16, w-32, h-32, 12);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Emoji
+    ctx.font = '80px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(emoji, w/2, h/2-20);
+    ctx.font = 'bold 24px Sarabun, sans-serif';
+    ctx.fillStyle = '#FF8C00';
+    ctx.fillText(label, w/2, h/2+50);
+    ctx.font = '18px Sarabun';
+    ctx.fillStyle = '#FF450088';
+    ctx.fillText('คลิกแผงขวาเพื่ออัพโหลด', w/2, h/2+85);
+  }, 512, 512);
+}
+
+// Lantern texture
+function makeLanternTex() {
+  return makeCanvasTexture((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
+    g.addColorStop(0,'#FF6B00');
+    g.addColorStop(0.7,'#CC2200');
+    g.addColorStop(1,'#880000');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Pattern lines
+    for (let y=0; y<h; y+=20) {
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y);
+      ctx.strokeStyle='rgba(255,200,0,0.3)'; ctx.lineWidth=1; ctx.stroke();
+    }
+    // Chinese lucky pattern
+    ctx.fillStyle='rgba(255,220,0,0.6)';
+    ctx.font='48px serif'; ctx.textAlign='center';
+    ctx.fillText('福', w/2, h/2+16);
+  }, 128, 128);
+}
+
+// ============================================================
+// THREE.JS SCENE SETUP
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0a00);
+scene.fog = new THREE.Fog(0x2d1000, 8, 30);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.6, 4);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+// ============================================================
+// LIGHTING
+// ============================================================
+// Ambient - warm
+const ambient = new THREE.AmbientLight(0xFFB347, 0.4);
+scene.add(ambient);
+
+// Main overhead warm light
+const mainLight = new THREE.PointLight(0xFFE4B5, 1.5, 20);
+mainLight.position.set(0, 4, 0);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.width = 1024;
+mainLight.shadow.mapSize.height = 1024;
+scene.add(mainLight);
+
+// Counter light
+const counterLight = new THREE.PointLight(0xFF6B00, 1.2, 8);
+counterLight.position.set(-3, 2.5, -3);
+scene.add(counterLight);
+
+// Accent red light from sign
+const signLight = new THREE.PointLight(0xFF2200, 0.8, 10);
+signLight.position.set(0, 3, -4.5);
+scene.add(signLight);
+
+// Back warm light
+const backLight = new THREE.PointLight(0xFFD700, 0.7, 8);
+backLight.position.set(3, 2, 3);
+scene.add(backLight);
+
+// Lantern lights
+const lanternPositions = [[-3,3,-3],[3,3,-3],[-3,3,3],[3,3,3]];
+const lanternLights = [];
+lanternPositions.forEach(([x,y,z]) => {
+  const l = new THREE.PointLight(0xFF4500, 0.6, 6);
+  l.position.set(x, y, z);
+  scene.add(l);
+  lanternLights.push(l);
+});
+
+// ============================================================
+// ROOM GEOMETRY
+// ============================================================
+const ROOM_W = 12, ROOM_H = 5, ROOM_D = 12;
+
+// Floor
+const floorGeo = new THREE.PlaneGeometry(ROOM_W, ROOM_D, 1, 1);
+const floorMat = new THREE.MeshStandardMaterial({
+  map: makeFloorTex(), roughness: 0.7, metalness: 0.05
+});
+floorMat.map.wrapS = floorMat.map.wrapT = THREE.RepeatWrapping;
+floorMat.map.repeat.set(3,3);
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Ceiling
+const ceilGeo = new THREE.PlaneGeometry(ROOM_W, ROOM_D);
+const ceilMat = new THREE.MeshStandardMaterial({ map: makeCeilingTex(), roughness: 0.9 });
+ceilMat.map.wrapS = ceilMat.map.wrapT = THREE.RepeatWrapping;
+ceilMat.map.repeat.set(2,2);
+const ceil = new THREE.Mesh(ceilGeo, ceilMat);
+ceil.rotation.x = Math.PI/2;
+ceil.position.y = ROOM_H;
+ceil.receiveShadow = true;
+scene.add(ceil);
+
+// Walls - all 4 sides
+const wallColor = '#F0E0C0';
+function makeWall(w, h, pos, rot) {
+  const geo = new THREE.PlaneGeometry(w, h);
+  const mat = new THREE.MeshStandardMaterial({
+    map: makeWallTex(wallColor), roughness: 0.85, metalness: 0
+  });
+  mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
+  mat.map.repeat.set(w/4, h/3);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(...pos);
+  if (rot) m.rotation.y = rot;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+makeWall(ROOM_W, ROOM_H, [0, ROOM_H/2, -ROOM_D/2], 0);       // front
+makeWall(ROOM_W, ROOM_H, [0, ROOM_H/2,  ROOM_D/2], Math.PI); // back
+makeWall(ROOM_D, ROOM_H, [-ROOM_W/2, ROOM_H/2, 0], Math.PI/2);  // left
+makeWall(ROOM_D, ROOM_H, [ ROOM_W/2, ROOM_H/2, 0], -Math.PI/2); // right
+
+// ============================================================
+// PICTURE FRAMES ON WALLS (uploadable)
+// ============================================================
+const frameSlots = [
+  { pos: [-2, 2.5, -ROOM_D/2+0.05], rot: [0,0,0], label:'ผนังหน้า 1', emoji:'🌶️' },
+  { pos: [ 2, 2.5, -ROOM_D/2+0.05], rot: [0,0,0], label:'ผนังหน้า 2', emoji:'🥗' },
+  { pos: [-ROOM_W/2+0.05, 2.5, 0],  rot: [0,Math.PI/2,0], label:'ผนังซ้าย', emoji:'🏍️' },
+  { pos: [ 0, 2.5,  ROOM_D/2-0.05], rot: [0,Math.PI,0], label:'ผนังหลัง', emoji:'🍜' },
+];
+
+const frameMeshes = [];
+const framePlaceholderTextures = [];
+
+frameSlots.forEach((slot, i) => {
+  // Frame border
+  const frameGeo = new THREE.BoxGeometry(2.4, 2.4, 0.08);
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.6, metalness: 0.2 });
+  const frame = new THREE.Mesh(frameGeo, frameMat);
+  frame.position.set(...slot.pos);
+  frame.rotation.set(...slot.rot);
+  frame.castShadow = true;
+  scene.add(frame);
+
+  // Picture surface
+  const picGeo = new THREE.PlaneGeometry(2.1, 2.1);
+  const placeholder = makeFramePlaceholder(slot.label, slot.emoji);
+  framePlaceholderTextures.push(placeholder);
+  const picMat = new THREE.MeshStandardMaterial({ map: placeholder, roughness: 0.8 });
+  const pic = new THREE.Mesh(picGeo, picMat);
+  // Offset slightly in front of frame
+  const offset = new THREE.Vector3(0, 0, 0.05);
+  offset.applyEuler(new THREE.Euler(...slot.rot));
+  pic.position.set(slot.pos[0]+offset.x, slot.pos[1]+offset.y, slot.pos[2]+offset.z);
+  pic.rotation.set(...slot.rot);
+  scene.add(pic);
+  frameMeshes.push(pic);
+});
+
+// ============================================================
+// RESTAURANT SIGN
+// ============================================================
+const signGeo = new THREE.PlaneGeometry(4, 2);
+const signMat = new THREE.MeshStandardMaterial({ map: makeSignTex(), roughness: 0.5 });
+const sign = new THREE.Mesh(signGeo, signMat);
+sign.position.set(0, 3.8, -ROOM_D/2+0.1);
+scene.add(sign);
+
+// Tamiya brand plate
+const tamiyaGeo = new THREE.PlaneGeometry(3, 1.5);
+const tamiyaMat = new THREE.MeshStandardMaterial({ map: makeTamiyaTex(), roughness: 0.4 });
+const tamiya = new THREE.Mesh(tamiyaGeo, tamiyaMat);
+tamiya.position.set(-3.5, 3.5, -ROOM_D/2+0.1);
+scene.add(tamiya);
+
+// ============================================================
+// MENU BOARD
+// ============================================================
+const menuGeo = new THREE.PlaneGeometry(2.5, 3);
+const menuMat = new THREE.MeshStandardMaterial({ map: makeMenuTex(), roughness: 0.8 });
+const menuBoard = new THREE.Mesh(menuGeo, menuMat);
+menuBoard.position.set(ROOM_W/2-0.1, 2.5, -2);
+menuBoard.rotation.y = -Math.PI/2;
+scene.add(menuBoard);
+
+// ============================================================
+// TABLES AND CHAIRS
+// ============================================================
+function makeTable(x, z) {
+  const group = new THREE.Group();
+
+  // Table top
+  const topGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.06, 16);
+  const topMat = new THREE.MeshStandardMaterial({ map: makeTableTex(), roughness: 0.6 });
+  const top = new THREE.Mesh(topGeo, topMat);
+  top.position.y = 0.75;
+  top.castShadow = true; top.receiveShadow = true;
+  group.add(top);
+
+  // Leg
+  const legGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.75, 8);
+  const legMat = new THREE.MeshStandardMaterial({ color:0x5C3317, roughness:0.7 });
+  const leg = new THREE.Mesh(legGeo, legMat);
+  leg.position.y = 0.375;
+  group.add(leg);
+
+  // Base
+  const baseGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.04, 8);
+  const base = new THREE.Mesh(baseGeo, legMat);
+  base.position.y = 0.02;
+  group.add(base);
+
+  // Objects on table
+  // Mortar (ครก) - center
+  const mortarGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.12, 12);
+  const mortarMat = new THREE.MeshStandardMaterial({ color:0x888, roughness:0.9 });
+  const mortar = new THREE.Mesh(mortarGeo, mortarMat);
+  mortar.position.set(0, 0.84, 0);
+  group.add(mortar);
+
+  // Chili sauce bottle
+  const bottleGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.2, 8);
+  const bottleMat = new THREE.MeshStandardMaterial({ color:0xFF2200, roughness:0.3, metalness:0.1 });
+  const bottle = new THREE.Mesh(bottleGeo, bottleMat);
+  bottle.position.set(0.25, 0.86, 0.1);
+  group.add(bottle);
+
+  // Chairs (4 around table)
+  const chairAngles = [0, Math.PI/2, Math.PI, Math.PI*1.5];
+  chairAngles.forEach(angle => {
+    const chair = new THREE.Group();
+    const cx = Math.sin(angle) * 1;
+    const cz = Math.cos(angle) * 1;
+
+    // Seat
+    const seatGeo = new THREE.BoxGeometry(0.5, 0.05, 0.5);
+    const seatMat = new THREE.MeshStandardMaterial({ color:0x6B3D1E, roughness:0.8 });
+    const seat = new THREE.Mesh(seatGeo, seatMat);
+    seat.position.y = 0.45;
+    seat.castShadow = true;
+    chair.add(seat);
+
+    // Legs
+    [[-0.2,0.2],[0.2,0.2],[-0.2,-0.2],[0.2,-0.2]].forEach(([lx,lz]) => {
+      const lGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.45, 6);
+      const l = new THREE.Mesh(lGeo, seatMat);
+      l.position.set(lx, 0.225, lz);
+      chair.add(l);
+    });
+
+    // Back
+    const backGeo = new THREE.BoxGeometry(0.5, 0.4, 0.04);
+    const back = new THREE.Mesh(backGeo, seatMat);
+    back.position.set(0, 0.7, -0.23);
+    back.castShadow = true;
+    chair.add(back);
+
+    chair.position.set(cx, 0, cz);
+    chair.rotation.y = angle;
+    group.add(chair);
+  });
+
+  group.position.set(x, 0, z);
+  scene.add(group);
+  return group;
+}
+
+makeTable(-2.5, -1);
+makeTable(2.5, -1);
+makeTable(-2.5, 2.5);
+makeTable(2.5, 2.5);
+
+// ============================================================
+// COUNTER / COOKING STATION
+// ============================================================
+function makeCounter() {
+  const g = new THREE.Group();
+
+  // Main counter body
+  const bodyGeo = new THREE.BoxGeometry(4, 1, 1.2);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: makeCanvasTexture((ctx,w,h)=>{
+      ctx.fillStyle='#3a1500'; ctx.fillRect(0,0,w,h);
+      for(let i=0;i<5;i++){ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,i*h/5,w,2);}
+    }),
+    roughness:0.7
+  });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.y = 0.5;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+
+  // Counter top
+  const topGeo = new THREE.BoxGeometry(4.1, 0.08, 1.3);
+  const topMat = new THREE.MeshStandardMaterial({ color:0x222222, roughness:0.3, metalness:0.6 });
+  const top = new THREE.Mesh(topGeo, topMat);
+  top.position.y = 1.04;
+  top.receiveShadow = true;
+  g.add(top);
+
+  // Big mortar (ครกใหญ่)
+  const bigMortarGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.3, 16);
+  const bigMortarMat = new THREE.MeshStandardMaterial({ color:0x999, roughness:0.8 });
+  const bm = new THREE.Mesh(bigMortarGeo, bigMortarMat);
+  bm.position.set(-1.2, 1.24, 0);
+  g.add(bm);
+
+  // Pestle
+  const pestleGeo = new THREE.CylinderGeometry(0.03, 0.05, 0.5, 8);
+  const pm = new THREE.Mesh(pestleGeo, bigMortarMat);
+  pm.position.set(-1.05, 1.5, 0.05);
+  pm.rotation.z = -0.3;
+  g.add(pm);
+
+  // Ingredients bowls
+  const colors = [0xFF6347, 0x228B22, 0xFFD700];
+  colors.forEach((c, i) => {
+    const bowlGeo = new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI*2, 0, Math.PI/2);
+    const bowlMat = new THREE.MeshStandardMaterial({ color:c, roughness:0.6 });
+    const bowl = new THREE.Mesh(bowlGeo, bowlMat);
+    bowl.position.set(0 + i*0.35, 1.14, 0.2);
+    bowl.rotation.x = Math.PI;
+    g.add(bowl);
+  });
+
+  // Shelf behind
+  const shelfGeo = new THREE.BoxGeometry(4, 0.06, 0.3);
+  const shelfMat = new THREE.MeshStandardMaterial({ color:0x4a2510, roughness:0.8 });
+  [2, 2.8].forEach(y => {
+    const shelf = new THREE.Mesh(shelfGeo, shelfMat);
+    shelf.position.set(0, y, -0.45);
+    g.add(shelf);
+    // Items on shelf
+    for (let j=-3; j<=3; j++) {
+      if (Math.abs(j)===1) continue;
+      const itemGeo = new THREE.CylinderGeometry(0.05+Math.random()*0.03, 0.05, 0.2+Math.random()*0.1, 8);
+      const itemMat = new THREE.MeshStandardMaterial({
+        color: [0xFF4500,0xCC2200,0xFF8C00,0x228B22][Math.floor(Math.random()*4)],
+        roughness:0.5
+      });
+      const item = new THREE.Mesh(itemGeo, itemMat);
+      item.position.set(j*0.5, y+0.15, -0.45);
+      g.add(item);
+    }
+  });
+
+  g.position.set(-2, 0, -4.5);
+  scene.add(g);
+  return g;
+}
+makeCounter();
+
+// ============================================================
+// CHINESE LANTERNS
+// ============================================================
+function makeLantern(x, y, z) {
+  const g = new THREE.Group();
+
+  // Rope
+  const ropeGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4);
+  const ropeMat = new THREE.MeshStandardMaterial({ color:0x8B4513, roughness:1 });
+  const rope = new THREE.Mesh(ropeGeo, ropeMat);
+  rope.position.y = 0.25;
+  g.add(rope);
+
+  // Body
+  const bodyGeo = new THREE.SphereGeometry(0.22, 12, 8);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: makeLanternTex(), roughness:0.8, emissive:0xFF2200, emissiveIntensity:0.2
+  });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.scale.y = 1.4;
+  body.position.y = -0.12;
+  g.add(body);
+
+  // Top/bottom caps
+  const capGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 8);
+  const capMat = new THREE.MeshStandardMaterial({ color:0xFFD700, roughness:0.5, metalness:0.4 });
+  [-0.42, 0.22].forEach(py => {
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.position.y = py;
+    g.add(cap);
+  });
+
+  // Tassel
+  for (let i=0; i<5; i++) {
+    const tGeo = new THREE.CylinderGeometry(0.005, 0.002, 0.3, 4);
+    const tMat = new THREE.MeshStandardMaterial({ color:0xFFD700, roughness:1 });
+    const t = new THREE.Mesh(tGeo, tMat);
+    const angle = (i/5)*Math.PI*2;
+    t.position.set(Math.sin(angle)*0.04, -0.62, Math.cos(angle)*0.04);
+    g.add(t);
+  }
+
+  g.position.set(x, y, z);
+  scene.add(g);
+  return g;
+}
+
+// Lanterns hanging from ceiling
+const lanterns = [
+  makeLantern(-3, 4.7, -3),
+  makeLantern(3, 4.7, -3),
+  makeLantern(-3, 4.7, 3),
+  makeLantern(3, 4.7, 3),
+  makeLantern(0, 4.7, 0),
+];
+
+// ============================================================
+// DECORATIVE ELEMENTS
+// ============================================================
+// Hanging garland rope
+function makeGarland() {
+  const points = [];
+  const segments = 40;
+  for (let i=0; i<=segments; i++) {
+    const t = i/segments;
+    const x = -ROOM_W/2 + t*ROOM_W;
+    const sag = Math.sin(t*Math.PI)*0.5;
+    points.push(new THREE.Vector3(x, ROOM_H - 0.3 - sag, -ROOM_D/2+0.3));
+  }
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geo = new THREE.TubeGeometry(curve, 40, 0.015, 6, false);
+  const mat = new THREE.MeshStandardMaterial({ color:0x8B4513, roughness:1 });
+  scene.add(new THREE.Mesh(geo, mat));
+
+  // Chili decorations along garland
+  for (let i=2; i<segments-2; i+=4) {
+    const t = i/segments;
+    const x = -ROOM_W/2 + t*ROOM_W;
+    const sag = Math.sin(t*Math.PI)*0.5;
+    const chiliGeo = new THREE.CylinderGeometry(0.02, 0.04, 0.15, 6);
+    const chiliMat = new THREE.MeshStandardMaterial({ color: Math.random()>0.5?0xFF2200:0xFF6600, roughness:0.7 });
+    const chili = new THREE.Mesh(chiliGeo, chiliMat);
+    chili.position.set(x, ROOM_H - 0.5 - sag, -ROOM_D/2+0.3);
+    chili.rotation.z = Math.random()*0.5 - 0.25;
+    scene.add(chili);
+  }
+}
+makeGarland();
+
+// ============================================================
+// MOTORBIKE (Tamiya Theme) - simplified
+// ============================================================
+function makeBike() {
+  const g = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({ color:0xCC0000, roughness:0.3, metalness:0.4 });
+  const black = new THREE.MeshStandardMaterial({ color:0x111, roughness:0.5, metalness:0.3 });
+  const chrome = new THREE.MeshStandardMaterial({ color:0xCCC, roughness:0.1, metalness:0.9 });
+
+  // Body
+  const bodyGeo = new THREE.BoxGeometry(0.4, 0.25, 0.8);
+  const body = new THREE.Mesh(bodyGeo, red); body.position.y=0.5; g.add(body);
+
+  // Tank
+  const tankGeo = new THREE.BoxGeometry(0.3, 0.2, 0.35);
+  const tank = new THREE.Mesh(tankGeo, red); tank.position.set(0,0.65,0.1); g.add(tank);
+
+  // Seat
+  const seatGeo = new THREE.BoxGeometry(0.3, 0.06, 0.45);
+  const seat = new THREE.Mesh(seatGeo, black); seat.position.set(0,0.63,-0.15); g.add(seat);
+
+  // Wheels
+  const wheelGeo = new THREE.TorusGeometry(0.25, 0.06, 8, 16);
+  [-0.4, 0.4].forEach(z => {
+    const w = new THREE.Mesh(wheelGeo, black);
+    w.position.set(0, 0.25, z); w.rotation.y=Math.PI/2; g.add(w);
+    // Rim
+    const rimGeo = new THREE.TorusGeometry(0.2, 0.02, 6, 12);
+    const rim = new THREE.Mesh(rimGeo, chrome);
+    rim.position.set(0, 0.25, z); rim.rotation.y=Math.PI/2; g.add(rim);
+  });
+
+  // Handlebars
+  const hbGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.55, 8);
+  const hb = new THREE.Mesh(hbGeo, chrome); hb.position.set(0,0.78,0.38); hb.rotation.z=Math.PI/2; g.add(hb);
+
+  // Exhaust
+  const exGeo = new THREE.CylinderGeometry(0.03, 0.04, 0.5, 8);
+  const ex = new THREE.Mesh(exGeo, chrome); ex.position.set(-0.22, 0.35, 0); ex.rotation.z=0.2; g.add(ex);
+
+  // Tamiya star
+  const starGeo = new THREE.PlaneGeometry(0.2, 0.2);
+  const starMat = new THREE.MeshStandardMaterial({
+    map: makeCanvasTexture((ctx,w,h)=>{
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#CC0000'; ctx.font='bold 80px Arial'; ctx.textAlign='center';
+      ctx.fillText('T', w/2, h*0.7);
+    },128,128), roughness:0.5
+  });
+  const star = new THREE.Mesh(starGeo, starMat);
+  star.position.set(0.21, 0.55, 0); star.rotation.y=Math.PI/2; g.add(star);
+
+  g.position.set(4, 0, -3);
+  g.rotation.y = -Math.PI/4;
+  g.scale.set(1.2,1.2,1.2);
+  scene.add(g);
+  return g;
+}
+const bike = makeBike();
+
+// ============================================================
+// WINDOW with outside view
+// ============================================================
+function makeWindow(x, y, z, rotY) {
+  const g = new THREE.Group();
+
+  // Frame
+  const frameGeo = new THREE.BoxGeometry(1.8, 1.4, 0.12);
+  const frameMat = new THREE.MeshStandardMaterial({ color:0x5C3317, roughness:0.7 });
+  g.add(new THREE.Mesh(frameGeo, frameMat));
+
+  // Glass (glowing outside sky)
+  const glassGeo = new THREE.PlaneGeometry(1.5, 1.1);
+  const glassTex = makeCanvasTexture((ctx, w, h) => {
+    const g2 = ctx.createLinearGradient(0, 0, 0, h);
+    g2.addColorStop(0, '#1a0a3a');
+    g2.addColorStop(0.5, '#2a0a1a');
+    g2.addColorStop(1, '#3a1500');
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, w, h);
+    // Stars
+    for (let i=0;i<50;i++) {
+      ctx.fillStyle=`rgba(255,255,255,${Math.random()*0.8+0.2})`;
+      ctx.beginPath();
+      ctx.arc(Math.random()*w, Math.random()*h*0.5, Math.random()*2+0.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+    // Moon
+    ctx.fillStyle='#FFFACD';
+    ctx.beginPath(); ctx.arc(w*0.75, h*0.2, 30, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1a0a3a';
+    ctx.beginPath(); ctx.arc(w*0.8, h*0.15, 25, 0, Math.PI*2); ctx.fill();
+    // Street lights glow below
+    ctx.fillStyle='rgba(255,200,0,0.3)';
+    ctx.fillRect(0, h*0.65, w, h*0.35);
+    // Thai text
+    ctx.fillStyle='rgba(255,150,0,0.6)';
+    ctx.font='18px Sarabun'; ctx.textAlign='center';
+    ctx.fillText('ถนนสายอาหาร 🌃', w/2, h*0.85);
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    map: glassTex, emissive:0x000811, emissiveIntensity:0.3, roughness:0.1, metalness:0.1
+  });
+  const glass = new THREE.Mesh(glassGeo, glassMat);
+  glass.position.z = 0.07;
+  g.add(glass);
+
+  // Window bars
+  for (let i=-1; i<=1; i++) {
+    const barGeo = new THREE.BoxGeometry(0.05, 1.1, 0.06);
+    const bar = new THREE.Mesh(barGeo, frameMat);
+    bar.position.set(i*0.5, 0, 0.07);
+    g.add(bar);
+  }
+
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+  return g;
+}
+
+makeWindow(3.5, 2.2, 0, -Math.PI/2);
+makeWindow(-3.5, 2.2, 2, Math.PI/2);
+
+// ============================================================
+// CAMERA CONTROLS - Pointer Lock
+// ============================================================
+let isLocked = false;
+let yaw = 0, pitch = 0;
+const keys = { w:false, a:false, s:false, d:false };
+const moveSpeed = 0.04;
+
+document.addEventListener('mousemove', e => {
+  if (!isLocked) return;
+  yaw   -= e.movementX * 0.002;
+  pitch -= e.movementY * 0.002;
+  pitch = Math.max(-Math.PI/3, Math.min(Math.PI/3, pitch));
+});
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k==='w') keys.w=true;
+  if (k==='a') keys.a=true;
+  if (k==='s') keys.s=true;
+  if (k==='d') keys.d=true;
+});
+document.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k==='w') keys.w=false;
+  if (k==='a') keys.a=false;
+  if (k==='s') keys.s=false;
+  if (k==='d') keys.d=false;
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isLocked = !!document.pointerLockElement;
+  if (!isLocked) {
+    document.getElementById('lock-overlay').style.display = 'flex';
+  }
+});
+
+function startExperience() {
+  document.getElementById('lock-overlay').style.display = 'none';
+  renderer.domElement.requestPointerLock();
+}
+
+// Click on canvas to re-lock
+renderer.domElement.addEventListener('click', () => {
+  if (!isLocked) renderer.domElement.requestPointerLock();
+});
+
+// ============================================================
+// UPLOAD SYSTEM
+// ============================================================
+let selectedSlot = 0;
+const uploadedTextures = [null, null, null, null];
+
+function selectSlot(idx) {
+  selectedSlot = idx;
+  document.querySelectorAll('.slot-item').forEach((el, i) => {
+    el.style.borderColor = i===idx ? '#FFD700' : '#FF450044';
+    el.style.background = i===idx ? '#FF450022' : '';
+  });
+  showToast(`เลือกช่องที่ ${idx+1}: ${frameSlots[idx].label}`);
+}
+selectSlot(0);
+
+function applyImageToFrame(src, idx) {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    // Draw with cover fit
+    const scale = Math.max(512/img.width, 512/img.height);
+    const sw = img.width*scale, sh = img.height*scale;
+    ctx.drawImage(img, (512-sw)/2, (512-sh)/2, sw, sh);
+    // Subtle vignette
+    const vg = ctx.createRadialGradient(256,256,150,256,256,360);
+    vg.addColorStop(0,'rgba(0,0,0,0)');
+    vg.addColorStop(1,'rgba(0,0,0,0.3)');
+    ctx.fillStyle=vg; ctx.fillRect(0,0,512,512);
+
+    if (uploadedTextures[idx]) uploadedTextures[idx].dispose();
+    const tex = new THREE.CanvasTexture(c);
+    uploadedTextures[idx] = tex;
+    frameMeshes[idx].material.map = tex;
+    frameMeshes[idx].material.needsUpdate = true;
+
+    // Update thumbnail
+    const thumb = document.getElementById(`thumb-${idx}`);
+    const tImg = document.createElement('img');
+    tImg.src = c.toDataURL();
+    thumb.innerHTML = '';
+    thumb.appendChild(tImg);
+
+    showToast('✅ ติดรูปบนผนังสำเร็จ!');
+  };
+  img.src = src;
+}
+
+document.getElementById('file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => applyImageToFrame(ev.target.result, selectedSlot);
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => applyImageToFrame(ev.target.result, selectedSlot);
+  reader.readAsDataURL(file);
+});
+
+// Upload panel shouldn't lock/unlock
+document.getElementById('upload-panel').addEventListener('click', e => e.stopPropagation());
+document.getElementById('upload-panel').addEventListener('mousedown', e => {
+  if (isLocked) document.exitPointerLock();
+});
+
+// Toast
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// MINIMAP
+// ============================================================
+const mmCanvas = document.getElementById('minimap-canvas');
+const mmCtx = mmCanvas.getContext('2d');
+
+function drawMinimap() {
+  mmCtx.fillStyle = '#1a0a00';
+  mmCtx.fillRect(0, 0, 100, 100);
+  // Room outline
+  mmCtx.strokeStyle = '#FF4500';
+  mmCtx.lineWidth = 1;
+  mmCtx.strokeRect(5, 5, 90, 90);
+  // Tables
+  mmCtx.fillStyle = '#8B4513';
+  [[-2.5,-1],[2.5,-1],[-2.5,2.5],[2.5,2.5]].forEach(([tx,tz]) => {
+    const mx = 50 + tx/6*40;
+    const my = 50 + tz/6*40;
+    mmCtx.beginPath();
+    mmCtx.arc(mx, my, 4, 0, Math.PI*2);
+    mmCtx.fill();
+  });
+  // Player
+  const px = 50 + camera.position.x/6*40;
+  const py = 50 + camera.position.z/6*40;
+  mmCtx.fillStyle = '#FFD700';
+  mmCtx.beginPath();
+  mmCtx.arc(px, py, 3, 0, Math.PI*2);
+  mmCtx.fill();
+  // Direction
+  mmCtx.strokeStyle = '#FFD700';
+  mmCtx.lineWidth = 1.5;
+  mmCtx.beginPath();
+  mmCtx.moveTo(px, py);
+  mmCtx.lineTo(px + Math.sin(yaw)*10, py + Math.cos(yaw)*10);
+  mmCtx.stroke();
+}
+
+// ============================================================
+// ANIMATION
+// ============================================================
+const clock = new THREE.Clock();
+let time = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  time += dt;
+
+  // Camera rotation from mouse
+  const quaternion = new THREE.Quaternion();
+  quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+  camera.quaternion.copy(quaternion);
+
+  // Movement
+  if (isLocked) {
+    const dir = new THREE.Vector3();
+    if (keys.w) dir.z -= 1;
+    if (keys.s) dir.z += 1;
+    if (keys.a) dir.x -= 1;
+    if (keys.d) dir.x += 1;
+    dir.normalize().multiplyScalar(moveSpeed);
+    dir.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)));
+
+    const nx = camera.position.x + dir.x;
+    const nz = camera.position.z + dir.z;
+    // Boundary clamping
+    const margin = 0.5;
+    camera.position.x = Math.max(-ROOM_W/2+margin, Math.min(ROOM_W/2-margin, nx));
+    camera.position.z = Math.max(-ROOM_D/2+margin, Math.min(ROOM_D/2-margin, nz));
+    camera.position.y = 1.6;
+  }
+
+  // Lantern animation - gentle sway
+  lanterns.forEach((l, i) => {
+    l.rotation.z = Math.sin(time * 0.8 + i * 1.3) * 0.04;
+    l.rotation.x = Math.sin(time * 0.6 + i) * 0.02;
+  });
+
+  // Lantern lights flicker
+  lanternLights.forEach((l, i) => {
+    l.intensity = 0.5 + Math.sin(time * 3 + i * 2) * 0.1 + Math.random() * 0.05;
+  });
+
+  // Main light gentle pulse
+  mainLight.intensity = 1.4 + Math.sin(time * 0.5) * 0.1;
+
+  // Sign light flicker
+  signLight.intensity = 0.7 + Math.sin(time * 4.5) * 0.1 + Math.random() * 0.05;
+
+  // Bike gentle bob
+  bike.position.y = Math.sin(time * 0.7) * 0.01;
+
+  drawMinimap();
+  renderer.render(scene, camera);
+}
+
+// ============================================================
+// RESIZE
+// ============================================================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Start
+animate();
+showToast('🌶️ ยินดีต้อนรับสู่ร้านส้มตำตะมิย่า!');
+</script>
+</body>
+</html>
